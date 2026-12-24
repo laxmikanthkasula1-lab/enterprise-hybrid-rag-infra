@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS document_chunks (
     doc_id UUID NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
     chunk_index INT NOT NULL,
     content TEXT NOT NULL,
-    embedding vector(1536),
+    embedding vector(1024),
     content_tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW()
