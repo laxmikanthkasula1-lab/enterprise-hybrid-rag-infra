@@ -214,3 +214,37 @@ resource "aws_ecs_service" "worker" {
     assign_public_ip = false
   }
 }
+
+# 6. Application Auto Scaling based on SQS Backlog Depth
+resource "aws_appautoscaling_target" "worker" {
+  max_capacity       = 5
+  min_capacity       = 1
+  resource_id        = "service/${aws_ecs_cluster.rag.name}/${aws_ecs_service.worker.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+resource "aws_appautoscaling_policy" "worker_sqs_backlog" {
+  name               = "${var.name_prefix}-worker-sqs-scaling"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.worker.resource_id
+  scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.worker.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value       = 10.0 # Scale up if >10 messages per worker task
+    scale_in_cooldown  = 120
+    scale_out_cooldown = 30
+
+    customized_metric_specification {
+      metric_name = "ApproximateNumberOfMessagesVisible"
+      namespace   = "AWS/SQS"
+      statistic   = "Average"
+
+      dimensions {
+        name  = "QueueName"
+        value = aws_sqs_queue.ingestion.name
+      }
+    }
+  }
+}
