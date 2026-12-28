@@ -60,7 +60,8 @@ class QueryResponse(BaseModel):
 
 def get_secret_json(secrets_client, secret_arn: str) -> dict:
     resp = secrets_client.get_secret_value(SecretId=secret_arn)
-    return json.loads(resp["SecretString"])
+    raw = resp["SecretString"].strip()
+    return json.loads(raw) if raw.startswith("{") else {"master_key": raw, "api_key": raw}
 
 
 def get_clients() -> Dict[str, Any]:

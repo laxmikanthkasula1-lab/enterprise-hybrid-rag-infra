@@ -32,7 +32,8 @@ signal.signal(signal.SIGINT, handle_sigterm)
 
 def get_secret_json(secrets_client, secret_arn: str) -> dict:
     resp = secrets_client.get_secret_value(SecretId=secret_arn)
-    return json.loads(resp["SecretString"])
+    raw = resp["SecretString"].strip()
+    return json.loads(raw) if raw.startswith("{") else {"master_key": raw, "api_key": raw}
 
 
 def get_db_connection(secrets_client, host: str, dbname: str, secret_arn: str):
@@ -46,6 +47,8 @@ def get_db_connection(secrets_client, host: str, dbname: str, secret_arn: str):
         sslmode="require",
         autocommit=True,
     )
+    with conn.cursor() as cur:
+        cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
     register_vector(conn)
     return conn
 
