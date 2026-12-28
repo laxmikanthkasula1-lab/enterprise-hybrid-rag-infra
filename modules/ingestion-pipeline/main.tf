@@ -50,7 +50,7 @@ resource "aws_sqs_queue_policy" "allow_eventbridge" {
     Statement = [
       {
         Effect    = "Allow"
-        Principal = { Service = "https://amazonaws.com" }
+        Principal = { Service = "events.amazonaws.com" }
         Action    = "sqs:SendMessage"
         Resource  = aws_sqs_queue.ingestion.arn
         Condition = {
@@ -96,7 +96,7 @@ resource "aws_iam_role" "ecs_execution" {
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Service = "https://amazonaws.com" }
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
       Action    = "sts:AssumeRole"
     }]
   })
@@ -114,7 +114,7 @@ resource "aws_iam_role" "worker_task" {
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Service = "https://amazonaws.com" }
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
       Action    = "sts:AssumeRole"
     }]
   })

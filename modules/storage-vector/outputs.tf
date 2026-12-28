@@ -11,11 +11,11 @@ output "raw_documents_bucket_arn" {
 }
 
 output "aurora_cluster_endpoint" {
-  value = aws_rds_cluster.pgvector.endpoint
+  value = aws_db_instance.pgvector.address
 }
 
 output "aurora_secret_arn" {
-  value = aws_rds_cluster.pgvector.master_user_secret[0].secret_arn
+  value = aws_secretsmanager_secret.db_secret.arn
 }
 
 output "aurora_security_group_id" {

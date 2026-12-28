@@ -20,7 +20,7 @@ flowchart LR
         EB --> SQS[SQS Queue + DLQ]
         SQS -->|Auto-Scaling| Worker[ECS Fargate\nIngestion Worker]
         Worker -->|Embeddings| ALB1
-        Worker -->|Upsert Vectors + TSV| Aurora[(Aurora PostgreSQL\npgvector + tsvector)]
+        Worker -->|Upsert Vectors + TSV| Aurora[(RDS PostgreSQL 16\npgvector + tsvector)]
         
         Client[Internal App / Repo 3 Agent] --> ALB2[Internal Retrieval ALB]
         ALB2 --> API[ECS Fargate\nFastAPI Retrieval API]

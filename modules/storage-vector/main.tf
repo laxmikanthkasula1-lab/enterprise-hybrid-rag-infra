@@ -1,3 +1,8 @@
+resource "random_password" "aurora" {
+  length  = 24
+  special = false
+}
+
 data "aws_caller_identity" "current" {}
 
 # 1. KMS Key for RAG Storage & Vector DB
@@ -75,32 +80,35 @@ resource "aws_security_group" "aurora" {
   }
 }
 
-resource "aws_rds_cluster" "pgvector" {
-  cluster_identifier            = "${var.name_prefix}-pgvector"
-  engine                        = "aurora-postgresql"
-  engine_mode                   = "provisioned"
-  engine_version                = "16.4"
-  database_name                 = "hybrid_rag"
-  master_username               = "rag_admin"
-  manage_master_user_password   = true
-  master_user_secret_kms_key_id = aws_kms_key.rag_data.arn
-
+resource "aws_db_instance" "pgvector" {
+  identifier             = "${var.name_prefix}-pgvector"
+  engine                 = "postgres"
+  engine_version         = "16"
+  instance_class         = "db.t4g.micro"
+  allocated_storage      = 20
+  storage_encrypted      = true
+  db_name                = "hybrid_rag"
+  username               = "rag_admin"
+  password               = random_password.aurora.result
   db_subnet_group_name   = aws_db_subnet_group.aurora.name
   vpc_security_group_ids = [aws_security_group.aurora.id]
-  storage_encrypted      = true
-  kms_key_id             = aws_kms_key.rag_data.arn
   skip_final_snapshot    = true
-
-  serverlessv2_scaling_configuration {
-    min_capacity = 0.5
-    max_capacity = 2.0
-  }
+  publicly_accessible    = false
 }
 
-resource "aws_rds_cluster_instance" "pgvector_writer" {
-  identifier         = "${var.name_prefix}-pgvector-writer-1"
-  cluster_identifier = aws_rds_cluster.pgvector.id
-  instance_class     = "db.serverless"
-  engine             = aws_rds_cluster.pgvector.engine
-  engine_version     = aws_rds_cluster.pgvector.engine_version
+
+resource "aws_secretsmanager_secret" "db_secret" {
+  name                    = "${var.name_prefix}-pgvector-secret"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "db_secret" {
+  secret_id = aws_secretsmanager_secret.db_secret.id
+  secret_string = jsonencode({
+    username = aws_db_instance.pgvector.username
+    password = random_password.aurora.result
+    host     = aws_db_instance.pgvector.address
+    port     = 5432
+    dbname   = aws_db_instance.pgvector.db_name
+  })
 }
