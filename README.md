@@ -87,3 +87,37 @@ Run once per AWS account before initializing any repository:
    ```bash
    python ../../scripts/benchmark_rag.py --base-url "http://\$(terraform output -raw retrieval_alb_dns_name)"
    ```
+
+## Async Ingestion & Hybrid Retrieval Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Data Producer / Agent
+    participant S3 as S3 Docs Bucket
+    participant EB as EventBridge + SQS
+    participant Worker as Ingestion Worker (Fargate)
+    participant PG as RDS PostgreSQL 16 (pgvector)
+    participant ALB as Internal Retrieval ALB
+    participant API as FastAPI Retrieval API
+
+    rect rgb(255, 248, 235)
+        Note over User,PG: Asynchronous Document Indexing Pipeline
+        User->>S3: Upload document (PDF / TXT / MD)
+        S3->>EB: ObjectCreated event
+        EB->>Worker: Poll SQS message
+        Worker->>S3: Download & chunk document
+        Worker->>Worker: Generate 1024-d embeddings (fastembed)
+        Worker->>PG: Upsert chunks + HNSW & tsvector indexes
+    end
+
+    rect rgb(235, 245, 255)
+        Note over User,API: Low-Latency Hybrid Search Flow
+        User->>ALB: POST /v1/retrieve (query, top_k)
+        ALB->>API: Forward search request
+        API->>API: Encode query vector locally
+        API->>PG: Execute Semantic + Keyword RRF query
+        PG-->>API: Fused top-K document chunks
+        API-->>User: HTTP 200 OK (ranked chunks & metadata)
+    end
+```
